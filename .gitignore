@@ -6,3 +6,8 @@ __pycache__/
 .ipynb_checkpoints/
 .idea/
 *.tmp
+
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
