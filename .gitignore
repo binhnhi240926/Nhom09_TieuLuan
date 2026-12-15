@@ -7,7 +7,7 @@ __pycache__/
 .idea/
 *.tmp
 
-data/raw/*
+data/raw/nguon1_2026-12-13.csv
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep

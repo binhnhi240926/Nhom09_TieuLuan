@@ -46,7 +46,9 @@ _DURATION_RE = re.compile(r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?
 
 
 class QuotaExceededError(Exception):
-    # Lỗi dùng hết quota YouTube Data API trong ngày
+    """
+    Lỗi dùng hết quota YouTube Data API trong ngày
+    """
     pass
 
 # NGUYỄN CÁT MINH - THU THẬP DỮ LIỆU (Notebook 01)
@@ -58,6 +60,15 @@ def aggregate_trending_panel(
     likes_col="likes",
     comments_col="comment_count",
 ):
+    """
+    Gộp lịch sử nhiều ngày xuất hiện trên bảng Trending của từng video thành 1 dòng duy nhất.
+    Tác giả: Nguyễn Cát Minh
+    Tham số:
+        df (pd.DataFrame): Bảng dữ liệu đã chuẩn hóa cột trending_date sang datetime.
+    Trả về:
+        pd.DataFrame: Bảng tóm tắt mỗi video_id gồm ngày đầu, ngày cuối, tổng số ngày trending
+                      và lượt xem tại ngày đầu/ngày cuối.
+    """
     # Gộp từ nhiều ngày trending thành 1 dòng duy nhất cho mỗi video
     df = panel.copy()
     df[date_col] = pd.to_datetime(df[date_col], errors="coerce", utc=True).dt.tz_convert(None).dt.normalize()
@@ -93,6 +104,14 @@ def aggregate_trending_panel(
     return ket_qua.reset_index(drop=True)
 
 def get_api_key(env_var="YOUTUBE_API_KEY"):
+    """
+    Đọc key API từ file .env.
+    Tác giả: Nguyễn Cát Minh
+    Tham số:
+        env_var (str): Tên biến môi trường chứa key API.
+    Trả về:
+        str hoặc None: Chuỗi khóa API nếu tồn tại, ngược lại trả về None.
+    """
     # Lấy API từ file .env
     key = os.getenv(env_var)
     if not key:
