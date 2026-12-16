@@ -440,10 +440,11 @@ def make_retained_labels(df, col="retention_ratio", quantile=RETAINED_QUANTILE, 
     else:
         nguong = df.groupby(group_col)[col].transform(lambda s: s.quantile(quantile))
     return (x >= nguong).astype(float).where(x.notna())
+
+
 # TRẦN NHƯ QUỲNH - TRỰC QUAN HÓA (Notebook 03)
 import matplotlib.pyplot as plt
 import seaborn as sns
-
 
 def plot_box_by_group(df, x, y, title, xlabel, ylabel, log_scale=False):
     """Vẽ boxplot so sánh phân phối của y giữa các nhóm x.
@@ -468,6 +469,7 @@ def plot_box_by_group(df, x, y, title, xlabel, ylabel, log_scale=False):
 import plotly.express as px
 def plot_interactive_scatter(df, x, y, color, title, labels):
     """Vẽ scatter tương tác bằng Plotly, hai trục theo thang log.
+     Tác giả: Trần Như Quỳnh
     Tham số:
         df: bảng dữ liệu.
         x, y: tên cột trục ngang và trục dọc.
