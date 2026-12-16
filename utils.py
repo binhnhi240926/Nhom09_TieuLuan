@@ -480,3 +480,43 @@ def plot_interactive_scatter(df, x, y, color, title, labels):
     fig = px.scatter(df, x=x, y=y, color=color, title=title, labels=labels,
                      log_x=True, log_y=True, opacity=0.5)
     fig.show()
+# TRẦN NHƯ QUỲNH - MÔ HÌNH (Notebook 04)
+def group_time_split(df, group_col="channel_key", test_size=0.2, random_state=RANDOM_STATE):
+    """Chia train/test theo nhóm kênh: mỗi kênh chỉ nằm ở một tập để chống rò rỉ.
+    Tác giả: Trần Như Quỳnh
+    """
+    from sklearn.model_selection import GroupShuffleSplit
+
+    splitter = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=random_state)
+    train_idx, test_idx = next(splitter.split(df, groups=df[group_col]))
+    return df.iloc[train_idx], df.iloc[test_idx]
+
+
+def evaluate_classification(model, X_test, y_test, name):
+    """Tính các chỉ số của mô hình phân lớp trên tập test.
+    Tác giả: Trần Như Quỳnh
+    """
+    from sklearn.metrics import (accuracy_score, precision_score, recall_score,
+                                 f1_score, roc_auc_score)
+
+    pred = model.predict(X_test)
+    proba = model.predict_proba(X_test)[:, 1]
+    return {"Mô hình": name,
+            "Accuracy": accuracy_score(y_test, pred),
+            "Precision": precision_score(y_test, pred, zero_division=0),
+            "Recall": recall_score(y_test, pred),
+            "F1": f1_score(y_test, pred),
+            "ROC-AUC": roc_auc_score(y_test, proba)}
+
+
+def evaluate_regression(model, X_test, y_test, name):
+    """Tính MAE, RMSE, R² của mô hình hồi quy trên tập test.
+    Tác giả: Trần Như Quỳnh
+    """
+    from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+    pred = model.predict(X_test)
+    return {"Mô hình": name,
+            "MAE": mean_absolute_error(y_test, pred),
+            "RMSE": np.sqrt(mean_squared_error(y_test, pred)),
+            "R2": r2_score(y_test, pred)}
