@@ -440,4 +440,41 @@ def make_retained_labels(df, col="retention_ratio", quantile=RETAINED_QUANTILE, 
     else:
         nguong = df.groupby(group_col)[col].transform(lambda s: s.quantile(quantile))
     return (x >= nguong).astype(float).where(x.notna())
+# TRẦN NHƯ QUỲNH - TRỰC QUAN HÓA (Notebook 03)
+import matplotlib.pyplot as plt
+import seaborn as sns
 
+
+def plot_box_by_group(df, x, y, title, xlabel, ylabel, log_scale=False):
+    """Vẽ boxplot so sánh phân phối của y giữa các nhóm x.
+    Tác giả: Trần Như Quỳnh
+    Tham số:
+        df: bảng dữ liệu.
+        x, y: tên cột nhóm và cột số.
+        title, xlabel, ylabel: tiêu đề và nhãn trục.
+        log_scale: True nếu muốn trục y theo thang log.
+    """
+    plt.figure(figsize=(9, 5))
+    sns.boxplot(data=df, x=x, y=y)
+    if log_scale:
+        plt.yscale("log")
+    plt.title(title)
+    plt.xlabel(xlabel)
+    plt.ylabel(ylabel)
+    plt.tight_layout()
+    plt.show()
+
+
+import plotly.express as px
+def plot_interactive_scatter(df, x, y, color, title, labels):
+    """Vẽ scatter tương tác bằng Plotly, hai trục theo thang log.
+    Tham số:
+        df: bảng dữ liệu.
+        x, y: tên cột trục ngang và trục dọc.
+        color: tên cột dùng để tô màu.
+        title: tiêu đề biểu đồ.
+        labels: dict đổi tên cột thành nhãn hiển thị.
+    """
+    fig = px.scatter(df, x=x, y=y, color=color, title=title, labels=labels,
+                     log_x=True, log_y=True, opacity=0.5)
+    fig.show()
