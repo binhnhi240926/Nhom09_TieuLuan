@@ -520,3 +520,85 @@ def evaluate_regression(model, X_test, y_test, name):
             "MAE": mean_absolute_error(y_test, pred),
             "RMSE": np.sqrt(mean_squared_error(y_test, pred)),
             "R2": r2_score(y_test, pred)}
+
+
+#Mạc Thị Bình Nhi
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import StandardScaler, RobustScaler
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
+
+
+def prepare_clustering_data(df, feature_cols, scaler_type="robust", log_cols=None):
+    """
+    Chuẩn bị dữ liệu số để phân cụm:
+    - Điền giá trị thiếu bằng trung vị (median)
+    - Lấy log1p cho các biến lệch phải mạnh (nếu có)
+    - Chuẩn hóa bằng RobustScaler hoặc StandardScaler
+    """
+    data = df[feature_cols].copy()
+
+    # 1. Điền giá trị thiếu (nếu có) bằng trung vị để tránh bị lệch bởi ngoại lệ
+    for col in feature_cols:
+        data[col] = pd.to_numeric(data[col], errors="coerce")
+        data[col] = data[col].fillna(data[col].median())
+
+    # 2. Biến đổi log1p cho các cột có giá trị >= 0 và lệch phải mạnh
+    if log_cols:
+        for col in log_cols:
+            if col in data.columns:
+                data[col] = np.log1p(np.clip(data[col], a_min=0, a_max=None))
+
+    # 3. Chuẩn hóa dữ liệu
+    if scaler_type == "standard":
+        scaler = StandardScaler()
+    else:
+        scaler = RobustScaler()
+
+    X_scaled = scaler.fit_transform(data)
+    return data, X_scaled, scaler
+
+
+def evaluate_k_range(X_scaled, k_values=range(2, 7), random_state=42):
+    """
+    Chạy thử K-Means với nhiều giá trị k để tính Inertia (Elbow) và Silhouette score.
+    """
+    rows = []
+    for k in k_values:
+        model = KMeans(n_clusters=k, n_init=10, random_state=random_state)
+        labels = model.fit_predict(X_scaled)
+        sil = silhouette_score(X_scaled, labels)
+        rows.append({
+            "k": k,
+            "inertia": model.inertia_,
+            "silhouette": sil
+        })
+    return pd.DataFrame(rows)
+
+
+def plot_elbow_silhouette(k_df):
+    """
+    Vẽ biểu đồ Elbow và Silhouette score cạnh nhau để chọn số cụm k.
+    """
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+
+    # Biểu đồ 1: Elbow
+    axes[0].plot(k_df["k"], k_df["inertia"], marker="o")
+    axes[0].set_title("Phương pháp Elbow (Inertia)")
+    axes[0].set_xlabel("Số cụm k")
+    axes[0].set_ylabel("Inertia (Tổng bình phương khoảng cách)")
+    axes[0].set_xticks(k_df["k"])
+    axes[0].grid(True, alpha=0.3)
+
+    # Biểu đồ 2: Silhouette
+    axes[1].plot(k_df["k"], k_df["silhouette"], marker="o")
+    axes[1].set_title("Chỉ số Silhouette theo k")
+    axes[1].set_xlabel("Số cụm k")
+    axes[1].set_ylabel("Silhouette Score")
+    axes[1].set_xticks(k_df["k"])
+    axes[1].grid(True, alpha=0.3)
+
+    plt.tight_layout()
+    plt.show()
