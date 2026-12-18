@@ -274,19 +274,6 @@ def flag_invalid_rows(df):
     view_cuoi_nho_hon_dau = df["views_last_trending"] < df["views_first_trending"]
     return (view_dau_0 | like_lon_hon_view | view_cuoi_nho_hon_dau).fillna(False)
 
-def anonymize_column(series, salt=""):
-    """Đổi cột định danh (ví dụ channelId) thành mã ngẫu nhiên để không biết là kênh nào.
-    Tham số:
-        series: cột cần ẩn danh.
-        salt: chuỗi nối thêm vào trước khi mã hóa (để người khác khó đoán lại).
-    """
-    def ma_hoa(gia_tri):
-        if pd.isna(gia_tri):
-            return np.nan
-        chuoi = salt + str(gia_tri)
-        return hashlib.sha256(chuoi.encode("utf-8")).hexdigest()[:12]
-
-    return series.apply(ma_hoa)
 def merge_two_sources(trai, phai, key="video_id"):
     """Ghép bảng nguồn 1 (trái) với nguồn 2 (phải) theo khóa và đánh dấu dòng có dữ liệu API.
 
