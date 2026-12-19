@@ -659,6 +659,8 @@ def prepare_clustering_data(df, feature_cols, scaler_type="robust", log_cols=Non
     - Điền giá trị thiếu bằng trung vị (median)
     - Lấy log1p cho các biến lệch phải mạnh (nếu có)
     - Chuẩn hóa bằng RobustScaler hoặc StandardScaler
+    Tác giả: Mạc Thị Bình Nhi
+
     """
     data = df[feature_cols].copy()
 
@@ -686,6 +688,8 @@ def prepare_clustering_data(df, feature_cols, scaler_type="robust", log_cols=Non
 def evaluate_k_range(X_scaled, k_values=range(2, 7), random_state=42):
     """
     Chạy thử K-Means với nhiều giá trị k để tính Inertia (Elbow) và Silhouette score.
+    Tác giả: Mạc Thị Bình Nhi
+
     """
     rows = []
     for k in k_values:
@@ -703,6 +707,8 @@ def evaluate_k_range(X_scaled, k_values=range(2, 7), random_state=42):
 def plot_elbow_silhouette(k_df):
     """
     Vẽ biểu đồ Elbow và Silhouette score cạnh nhau để chọn số cụm k.
+    Tác giả: Mạc Thị Bình Nhi
+
     """
     fig, axes = plt.subplots(1, 2, figsize=(11, 4))
 
