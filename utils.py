@@ -1,5 +1,4 @@
 from __future__ import annotations
-
 import json
 import math
 import os
@@ -8,10 +7,10 @@ import requests
 import time
 from datetime import date, datetime
 from pathlib import Path
-
 import numpy as np
 import pandas as pd
 import hashlib
+
 # Cấu hình chung
 RANDOM_STATE = 42
 DATA_RAW = "data/raw/"
@@ -37,7 +36,7 @@ TITLE_KEYWORDS = {
     "news": r"\bbreaking\b|\bnews\b|\bupdate\b",
 }
 
-# Nhận diện URL và định dạng
+# Nhận diện URL, emoji và thời gian
 _URL_RE = re.compile(r"https?://\S+|www\.\S+")
 _EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 _DURATION_RE = re.compile(
@@ -138,7 +137,6 @@ def get_api_key(env_var="YOUTUBE_API_KEY"):
     Đọc key API từ file .env.
     Tác giả: Nguyễn Cát Minh
     """
-    # Lấy API từ file .env
     key = os.getenv(env_var)
     if not key:
         raise ValueError(f"Không tìm thấy {env_var}, kiểm tra lại tệp .env.")
