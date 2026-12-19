@@ -468,7 +468,7 @@ def plot_interactive_scatter(df, x, y, color, title, labels):
                      log_x=True, log_y=True, opacity=0.5)
     fig.show()
 # TRẦN NHƯ QUỲNH - MÔ HÌNH (Notebook 04)
-def group_time_split(df, group_col="channel_key", test_size=0.2, random_state=RANDOM_STATE):
+def group_time_split(df, group_col="channelId", test_size=0.2, random_state=RANDOM_STATE):
     """Chia train/test theo nhóm kênh: mỗi kênh chỉ nằm ở một tập để chống rò rỉ.
     Tác giả: Trần Như Quỳnh
     """
