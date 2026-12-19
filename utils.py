@@ -262,18 +262,10 @@ CATEGORY_NAMES = {
     23: "Comedy", 24: "Entertainment", 25: "News & Politics", 26: "Howto & Style",
     27: "Education", 28: "Science & Technology",
 }
-# Quy tắc gom topic_categories (URL Wikipedia) về nhóm lớn, nhóm đứng trước được ưu tiên
-TOPIC_RULES = [
-    ("music", ["music"]),
-    ("gaming", ["game"]),
-    ("sport", ["sport"]),
-    ("film_tv", ["film", "television"]),
-    ("entertainment", ["entertainment"]),
-    ("lifestyle", ["lifestyle"]),
-]
 # ĐÁNH GIÁ CHẤT LƯỢNG VÀ LÀM SẠCH
 def log_step(nhat_ky, thao_tac, ly_do, truoc, sau):
     """Lưu lại từng bước làm sạch và in số dòng trước/sau để dễ kiểm tra.
+    Tác giả: Mạc Thị Bình Nhi
     Tham số:
         nhat_ky: danh sách lưu các bước làm sạch.
         thao_tac: tên việc vừa làm.
@@ -292,6 +284,7 @@ def log_step(nhat_ky, thao_tac, ly_do, truoc, sau):
 
 def quality_report(df):
     """Xem nhanh kiểu dữ liệu, số ô thiếu, % thiếu và số giá trị khác nhau của từng cột.
+    Tác giả: Mạc Thị Bình Nhi
     Tham số:
         df: bảng dữ liệu cần kiểm tra.
     """
@@ -304,6 +297,7 @@ def quality_report(df):
 
 def count_outliers_iqr(df, cols, k=1.5):
     """Đếm số giá trị ngoại lai của từng cột số theo công thức IQR.
+    Tác giả: Mạc Thị Bình Nhi
     Tham số:
         df: bảng dữ liệu.
         cols: danh sách tên cột số cần đếm ngoại lai.
@@ -328,6 +322,7 @@ def count_outliers_iqr(df, cols, k=1.5):
 
 def flag_invalid_rows(df):
     """Tìm các dòng vô lý: view đầu bằng 0, like nhiều hơn view, hoặc view cuối nhỏ hơn view đầu.
+    Tác giả: Mạc Thị Bình Nhi
     Tham số:
         df: bảng dữ liệu có các cột view và like lúc trending.
     """
@@ -338,7 +333,7 @@ def flag_invalid_rows(df):
 
 def merge_two_sources(trai, phai, key="video_id"):
     """Ghép bảng nguồn 1 (trái) với nguồn 2 (phải) theo khóa và đánh dấu dòng có dữ liệu API.
-
+    Tác giả: Mạc Thị Bình Nhi
     Tham số:
         trai: bảng dữ liệu nguồn 1 (Kaggle).
         phai: bảng dữ liệu nguồn 2 (YouTube API).
@@ -355,7 +350,8 @@ def merge_two_sources(trai, phai, key="video_id"):
 # TẠO BIẾN MỚI
 def parse_iso8601_duration(s):
     """Đổi thời lượng kiểu 'PT2M26S' của YouTube thành tổng số giây.
-    Tham số:
+     Tác giả: Mạc Thị Bình Nhi
+     Tham số:
         s: chuỗi thời lượng định dạng ISO 8601 lấy từ API.
     """
     if not isinstance(s, str):
@@ -374,6 +370,7 @@ def parse_iso8601_duration(s):
 
 def extract_title_features(titles):
     """Tạo vài cột đếm từ tiêu đề: độ dài, số từ, tỷ lệ chữ hoa, dấu ?, dấu !, emoji và từ khóa.
+    Tác giả: Mạc Thị Bình Nhi
     Tham số:
         titles: cột chứa tiêu đề video.
     """
@@ -397,6 +394,7 @@ def extract_title_features(titles):
 
 def extract_text_features(df, desc_col="description", tags_col="tags"):
     """Lấy độ dài mô tả, có link trong mô tả hay không, và số lượng tag trước khi bỏ chữ thô.
+    Tác giả: Mạc Thị Bình Nhi
     Tham số:
         df: bảng dữ liệu có cột mô tả và tag.
         desc_col: tên cột mô tả, mặc định là description.
@@ -410,24 +408,97 @@ def extract_text_features(df, desc_col="description", tags_col="tags"):
     out["n_tags"] = tags.apply(lambda s: 0 if s.strip() in ("", "[none]") else len(s.split("|")))
     return out
 
-
-def parse_topic_group(topic_str):
-    """Gom chuỗi link topic_categories thành nhóm chủ đề lớn theo thứ tự ưu tiên ở TOPIC_RULES.
+def extract_topic_names(topic_str):
+    """Tách chuỗi link topic_categories thành danh sách tên chủ đề (chữ thường).
+    Tác giả: Mạc Thị Bình Nhi
     Tham số:
-        topic_str: chuỗi các đường link chủ đề lấy từ API.
+        topic_str: chuỗi link Wikipedia ngăn bằng '|' lấy từ API.
+    Ví dụ: "https://en.wikipedia.org/wiki/Music|https://en.wikipedia.org/wiki/Pop_music"
+           -> ["music", "pop_music"]
     """
+    # Ô trống (NaN) hoặc chuỗi rỗng thì không có chủ đề nào
     if not isinstance(topic_str, str) or topic_str.strip() == "":
-        return "unknown"
-    ten_chu_de = " ".join(u.rsplit("/", 1)[-1].lower() for u in topic_str.split("|"))
-    for nhom, tu_khoa in TOPIC_RULES:
-        for k in tu_khoa:
-            if k in ten_chu_de:
-                return nhom
-    return "other"
+        return []
 
+    danh_sach_ten = []
+    for link in topic_str.split("|"):          # tách theo dấu gạch đứng, mỗi phần là 1 link
+        link = link.strip()                    # bỏ khoảng trắng thừa hai đầu
+        if link == "":
+            continue                           # bỏ qua phần rỗng
+
+        ten = link.split("/")[-1]              # lấy phần cuối của link: ".../wiki/Pop_music" -> "Pop_music"
+        ten = ten.lower()                      # viết thường: "pop_music"
+        # Bỏ ký tự lạ để làm tên cột cho đẹp: "Lifestyle_(sociology)" -> "lifestyle_sociology"
+        ten = ten.replace("(", "").replace(")", "").replace("-", "_")
+        danh_sach_ten.append(ten)
+
+    return danh_sach_ten
+
+def build_topic_multi_hot(topic_series, min_videos=100, prefix="topic_"):
+    """Tạo các cột 0/1 cho từng chủ đề xuất hiện ở ít nhất min_videos video.
+    Tác giả: Mạc Thị Bình Nhi
+    Tham số:
+        topic_series: cột topic_categories.
+        min_videos: chủ đề xuất hiện ở ít video hơn ngưỡng này thì không có cột riêng.
+        prefix: tiền tố đặt trước tên cột, mặc định là "topic_".
+    Trả về: (bảng các cột 0/1, bảng đếm số video của từng chủ đề).
+    """
+    # Bước 1: mỗi video -> một danh sách tên chủ đề
+    ds_chu_de = []
+    for chuoi in topic_series:
+        ds_chu_de.append(extract_topic_names(chuoi))
+
+    # Bước 2: đếm mỗi chủ đề xuất hiện ở bao nhiêu video
+    dem = {}
+    for danh_sach in ds_chu_de:
+        for ten in set(danh_sach):             # set() để một video chỉ được đếm 1 lần cho mỗi chủ đề
+            dem[ten] = dem.get(ten, 0) + 1     # chưa có thì bắt đầu từ 0 rồi cộng 1
+    dem = pd.Series(dem, dtype="int64").sort_values(ascending=False)
+
+    # Bước 3: chọn các chủ đề đủ phổ biến (xuất hiện ít nhất min_videos video)
+    chu_de_giu = []
+    for ten, so_video in dem.items():
+        if so_video >= min_videos:
+            chu_de_giu.append(ten)
+
+    # Bước 4: mỗi chủ đề được giữ -> một cột 0/1
+    out = pd.DataFrame(index=topic_series.index)
+    for ten in chu_de_giu:
+        cot = []
+        for danh_sach in ds_chu_de:
+            if ten in danh_sach:
+                cot.append(1)
+            else:
+                cot.append(0)
+        out[prefix + ten] = cot
+
+    # Bước 5: hai cột phụ
+    #   topic_missing = 1: video không có chủ đề nào (API không trả về)
+    #   topic_other   = 1: video có chủ đề nhưng chủ đề nào cũng hiếm (không nằm trong chu_de_giu)
+    cot_missing = []
+    cot_other = []
+    for danh_sach in ds_chu_de:
+        if len(danh_sach) == 0:
+            cot_missing.append(1)
+            cot_other.append(0)
+        else:
+            co_chu_de_pho_bien = False
+            for ten in danh_sach:
+                if ten in chu_de_giu:
+                    co_chu_de_pho_bien = True
+            cot_missing.append(0)
+            if co_chu_de_pho_bien:
+                cot_other.append(0)
+            else:
+                cot_other.append(1)
+    out[prefix + "other"] = cot_other
+    out[prefix + "missing"] = cot_missing
+
+    return out, dem
 
 def compute_trending_metrics(df, censor_days=2):
     """Tính các biến lúc video đang trending: ngày chờ lên top, số ngày trending, tỷ lệ tương tác...
+    Tác giả: Mạc Thị Bình Nhi
     Tham số:
         df: bảng dữ liệu đã đổi kiểu ngày và xử lý like/comment ẩn.
         censor_days: số ngày cuối dữ liệu dùng để đánh dấu video có thể còn đang trending.
@@ -453,6 +524,7 @@ def compute_trending_metrics(df, censor_days=2):
 
 def compute_retention_metrics(df, crawl_date, days_per_month=DAYS_PER_MONTH):
     """Tính các biến sau khi rời trending: retention_ratio, log_retention_ratio, long_tail_share...
+    Tác giả: Mạc Thị Bình Nhi
     Tham số:
         df: bảng dữ liệu đã ghép với nguồn 2 (có views_now).
         crawl_date: ngày thu thập dữ liệu từ API.
@@ -477,6 +549,7 @@ def compute_retention_metrics(df, crawl_date, days_per_month=DAYS_PER_MONTH):
 
 def make_retained_labels(df, col="retention_ratio", quantile=RETAINED_QUANTILE, group_col=None):
     """Gắn nhãn 1 nếu video đạt từ phân vị quantile trở lên (mặc định top 1/3), còn lại gắn 0.
+    Tác giả: Mạc Thị Bình Nhi
     Tham số:
         df: bảng dữ liệu.
         col: tên cột dùng để xếp hạng và đặt ngưỡng.
