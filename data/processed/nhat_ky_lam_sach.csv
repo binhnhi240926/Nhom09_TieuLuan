@@ -1,0 +1,14 @@
+﻿Bước,Thao tác,Lý do,Số dòng trước,Số dòng sau
+1,"Gộp panel Kaggle theo video_id, giữ video có trending trong 2024 (notebook 01)",Một video xuất hiện nhiều ngày trending nên phải gộp thành 1 dòng/video,270518,3195
+2,"Đổi 3 cột ngày (publishedAt, first/last_trending_date) sang datetime",Cột ngày đang là chuỗi (sai kiểu),3195,3195
+3,Nguồn 1: xóa dòng trùng video_id,Mỗi video phải có đúng 1 dòng,3195,3195
+4,"Đặt NaN: like khi ẩn rating (13 dòng), comment khi tắt bình luận (38 dòng)","Số 0 ở đây là không đo được, không phải 0 tương tác thật",3195,3195
+5,"Loại dòng sai logic (view đầu = 0, like > view, view cuối < view đầu)","Lỗi dữ liệu, làm sai các tỷ lệ tương tác và tăng trưởng",3195,3185
+6,Bỏ cột dislikes (toàn 0) và thumbnail_link (không phân tích),Cột không đổi giá trị hoặc không có thông tin phân tích,3185,3185
+7,Nguồn 2: xóa dòng trùng video_id,Mỗi video phải có đúng 1 dòng,3084,3084
+8,"Nguồn 2: đổi duration sang giây, gom ngôn ngữ, ép caption; tách topic multi-hot (min_videos=100), bỏ 4 cột corr > 0.8, gộp phần còn lại vào topic_other",Chuỗi không dùng trực tiếp được; video đa chủ đề dùng 0/1; khử trùng và giữ thiếu có quy luật,3084,3084
+9,"Nguồn 2: bỏ licensed_content (rỗng 100%), definition, made_for_kids (gần hằng số) và các cột gốc đã có bản sạch",Không có giá trị phân tích,3084,3084
+10,Ghép nguồn 1 với nguồn 2 (left join theo video_id),Thêm dữ liệu hiện tại (views_now...) để tính mức giữ lượt xem sau trending,3185,3185
+11,Chỉ giữ video có dữ liệu API,Biến mục tiêu retention cần views_now; video đã xóa không có giá trị này,3185,3077
+12,"Tạo biến mới (đặc trưng văn bản, tương tác, thời điểm đăng, retention, nhãn retained)",Tạo thêm các cột cần thiết để phân tích và làm mô hình ở bước sau,3077,3077
+13,"Giữ channelId, channelTitle; bỏ title, description, tags; chọn cột cho bảng cuối","Giữ thông tin kênh gốc (không ẩn danh) cùng các cột đã làm sạch, tạo đặc trưng để phân tích",3077,3077
