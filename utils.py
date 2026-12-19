@@ -1,5 +1,4 @@
 from __future__ import annotations
-
 import json
 import math
 import os
@@ -8,10 +7,10 @@ import requests
 import time
 from datetime import date, datetime
 from pathlib import Path
-
 import numpy as np
 import pandas as pd
 import hashlib
+
 # Cấu hình chung
 RANDOM_STATE = 42
 DATA_RAW = "data/raw/"
@@ -22,7 +21,7 @@ DAYS_PER_MONTH = 30.44          # Có tháng 30 có tháng 31 ngày
 API_BATCH_SIZE = 50             # YouTube API chỉ gửi được tối đa 50 video_id mỗi lần gọi
 API_ENDPOINT = "https://www.googleapis.com/youtube/v3/videos"
 
-# Từ khóa để nhận diện loại nội dung trong tiêu đề video
+# Từ khóa nội dung trong tiêu đề video
 TITLE_KEYWORDS = {
     "official": r"\bofficial\b",
     "trailer": r"\btrailer\b|\bteaser\b",
@@ -37,19 +36,23 @@ TITLE_KEYWORDS = {
     "news": r"\bbreaking\b|\bnews\b|\bupdate\b",
 }
 
-# Các mẫu nhận diện thông tin cần ẩn danh hoặc định dạng thời lượng
-_EMAIL_RE = re.compile(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+")
-_PHONE_RE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
+# Nhận diện URL, emoji và thời gian
 _URL_RE = re.compile(r"https?://\S+|www\.\S+")
 _EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
-_DURATION_RE = re.compile(r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$")
+_DURATION_RE = re.compile(
+    r"""
+    ^P
+    (?:(\d+)D)?          # số ngày
+    (?:T
+        (?:(\d+)H)?      # số giờ
+        (?:(\d+)M)?      # số phút
+        (?:(\d+)S)?      # số giây
+    )?
+    $
+    """,
+    re.VERBOSE,
+)
 
-
-class QuotaExceededError(Exception):
-    """
-    Lỗi dùng hết quota YouTube Data API trong ngày
-    """
-    pass
 
 # NGUYỄN CÁT MINH - THU THẬP DỮ LIỆU (Notebook 01)
 def aggregate_trending_panel(
@@ -63,11 +66,6 @@ def aggregate_trending_panel(
     """
     Gộp lịch sử nhiều ngày xuất hiện trên bảng Trending của từng video thành 1 dòng duy nhất.
     Tác giả: Nguyễn Cát Minh
-    Tham số:
-        df (pd.DataFrame): Bảng dữ liệu đã chuẩn hóa cột trending_date sang datetime.
-    Trả về:
-        pd.DataFrame: Bảng tóm tắt mỗi video_id gồm ngày đầu, ngày cuối, tổng số ngày trending
-                      và lượt xem tại ngày đầu/ngày cuối.
     """
     # Gộp từ nhiều ngày trending thành 1 dòng duy nhất cho mỗi video
     df = panel.copy()
@@ -78,41 +76,67 @@ def aggregate_trending_panel(
     df = df.sort_values([id_col, date_col])
     df = df.drop_duplicates(subset=[id_col, date_col], keep="last")
 
-    # Lấy thông tin ở ngày đầu tiên video lên trending
-    first = df.drop_duplicates(subset=[id_col], keep="first").copy()
-    first = first.rename(columns={
+    # Lấy danh sách video rồi xử lý từng video một
+    danh_sach_video = list(df[id_col].unique())
+    cac_dong_ket_qua = []
+
+    ten_cot_moi = {
         date_col: "first_trending_date",
         views_col: "views_first_trending",
         likes_col: "likes_first_trending",
         comments_col: "comments_first_trending",
-    })
+    }
 
-    # Lấy ngày và lượt xem ở ngày cuối cùng video còn trên trending
-    last = df.drop_duplicates(subset=[id_col], keep="last")[[id_col, date_col, views_col]].copy()
-    last = last.rename(columns={
-        date_col: "last_trending_date",
-        views_col: "views_last_trending",
-    })
+    # Tạo sẵn tên các cột để cả khi không có dòng nào thì kết quả vẫn có cột
+    cac_cot_ket_qua = []
+    for ten_cot in df.columns:
+        if ten_cot in ten_cot_moi:
+            cac_cot_ket_qua.append(ten_cot_moi[ten_cot])
+        else:
+            cac_cot_ket_qua.append(ten_cot)
 
-    # Đếm tổng số ngày video xuất hiện trên bảng trending
-    days = df.groupby(id_col)[date_col].nunique().reset_index()
-    days = days.rename(columns={date_col: "days_on_trending"})
+    if "last_trending_date" not in cac_cot_ket_qua:
+        cac_cot_ket_qua.append("last_trending_date")
+    if "views_last_trending" not in cac_cot_ket_qua:
+        cac_cot_ket_qua.append("views_last_trending")
+    if "days_on_trending" not in cac_cot_ket_qua:
+        cac_cot_ket_qua.append("days_on_trending")
 
-    # Ghép 3 bảng lại theo khóa video_id
-    ket_qua = pd.merge(first, last, on=id_col, how="left")
-    ket_qua = pd.merge(ket_qua, days, on=id_col, how="left")
+    for ma_video in danh_sach_video:
+        # Lọc lại bảng một lần cho mỗi video
+        cac_dong_cua_video = df[df[id_col] == ma_video]
+        dong_dau_tien = cac_dong_cua_video.iloc[0]
+        dong_cuoi_cung = cac_dong_cua_video.iloc[-1]
+
+        dong_ket_qua = {}
+        for ten_cot in df.columns:
+            if ten_cot == date_col:
+                dong_ket_qua["first_trending_date"] = dong_dau_tien[ten_cot]
+            elif ten_cot == views_col:
+                dong_ket_qua["views_first_trending"] = dong_dau_tien[ten_cot]
+            elif ten_cot == likes_col:
+                dong_ket_qua["likes_first_trending"] = dong_dau_tien[ten_cot]
+            elif ten_cot == comments_col:
+                dong_ket_qua["comments_first_trending"] = dong_dau_tien[ten_cot]
+            else:
+                dong_ket_qua[ten_cot] = dong_dau_tien[ten_cot]
+
+        dong_ket_qua["last_trending_date"] = dong_cuoi_cung[date_col]
+        dong_ket_qua["views_last_trending"] = dong_cuoi_cung[views_col]
+        dong_ket_qua["days_on_trending"] = cac_dong_cua_video[date_col].nunique()
+        cac_dong_ket_qua.append(dong_ket_qua)
+
+    ket_qua = pd.DataFrame(cac_dong_ket_qua, columns=cac_cot_ket_qua)
+    ket_qua["first_trending_date"] = pd.to_datetime(ket_qua["first_trending_date"])
+    ket_qua["last_trending_date"] = pd.to_datetime(ket_qua["last_trending_date"])
+    ket_qua["days_on_trending"] = ket_qua["days_on_trending"].astype(int)
     return ket_qua.reset_index(drop=True)
 
 def get_api_key(env_var="YOUTUBE_API_KEY"):
     """
     Đọc key API từ file .env.
     Tác giả: Nguyễn Cát Minh
-    Tham số:
-        env_var (str): Tên biến môi trường chứa key API.
-    Trả về:
-        str hoặc None: Chuỗi khóa API nếu tồn tại, ngược lại trả về None.
     """
-    # Lấy API từ file .env
     key = os.getenv(env_var)
     if not key:
         raise ValueError(f"Không tìm thấy {env_var}, kiểm tra lại tệp .env.")
@@ -120,14 +144,20 @@ def get_api_key(env_var="YOUTUBE_API_KEY"):
 
 
 def save_raw(df, filepath):
-    # Lưu DataFrame thành CSV
+    """
+    Lưu DataFrame thành CSV.
+    Tác giả: Nguyễn Cát Minh
+    """
     os.makedirs(os.path.dirname(filepath), exist_ok=True)
     df.to_csv(filepath, index=False, encoding="utf-8")
     print(f"Đã lưu thành công: {filepath} ({len(df):,} dòng × {df.shape[1]} cột)")
 
 
 def fetch_videos_batch(batch_ids, api_key, max_retries=3, retry_wait=2.0):
-    # Call YouTube Data API v3 cho 1 lần tối đa 50 video_id"""
+    """
+    Call YouTube Data API v3 cho 1 lần tối đa 50 video_id.
+    Tác giả: Nguyễn Cát Minh
+    """
     url = "https://www.googleapis.com/youtube/v3/videos"
     params = {
         "part": "snippet,contentDetails,statistics,status,topicDetails",
@@ -152,7 +182,10 @@ def fetch_videos_batch(batch_ids, api_key, max_retries=3, retry_wait=2.0):
 
 
 def collect_videos(video_ids, api_key, batch_size=50, sleep_sec=0.2):
-    # Thu thập dữ liệu danh sách video_id từ YouTube API theo từng batch
+    """
+    Thu thập dữ liệu danh sách video_id từ YouTube API theo từng batch.
+    Tác giả: Nguyễn Cát Minh
+    """
     all_items = []
     total = len(video_ids)
     for start in range(0, total, batch_size):
@@ -166,7 +199,10 @@ def collect_videos(video_ids, api_key, batch_size=50, sleep_sec=0.2):
 
 
 def api_items_to_frame(items):
-    # Chuyển danh sách JSON item từ YouTube API thành DataFrame
+    """
+    Chuyển danh sách JSON item từ YouTube API thành DataFrame
+    Tác giả: Nguyễn Cát Minh
+    """
     rows = []
     for item in items:
         snippet = item.get("snippet", {})
@@ -175,21 +211,47 @@ def api_items_to_frame(items):
         status = item.get("status", {})
         topic = item.get("topicDetails", {})
 
-        rows.append(
-            {
-                "video_id": item.get("id"),
-                "views_now": int(stats["viewCount"]) if "viewCount" in stats else np.nan,
-                "likes_now": int(stats["likeCount"]) if "likeCount" in stats else np.nan,
-                "comments_now": int(stats["commentCount"]) if "commentCount" in stats else np.nan,
-                "duration": content.get("duration"),
-                "definition": content.get("definition"),
-                "caption": content.get("caption"),
-                "licensed_content": status.get("licensedContent"),
-                "made_for_kids": status.get("madeForKids"),
-                "audio_language": snippet.get("defaultAudioLanguage"),
-                "topic_categories": "|".join(topic.get("topicCategories", [])),
-            }
-        )
+        # Đổi số lượt xem, lượt thích và bình luận sang kiểu số
+        if "viewCount" in stats:
+            views_now = int(stats["viewCount"])
+        else:
+            views_now = np.nan
+
+        if "likeCount" in stats:
+            likes_now = int(stats["likeCount"])
+        else:
+            likes_now = np.nan
+
+        if "commentCount" in stats:
+            comments_now = int(stats["commentCount"])
+        else:
+            comments_now = np.nan
+
+        # Nối các topic vào cùng một chuỗi, ngăn cách bằng dấu |
+        topic_categories = ""
+        danh_sach_topic = topic.get("topicCategories", [])
+        vi_tri_topic = 0
+        for mot_topic in danh_sach_topic:
+            if vi_tri_topic == 0:
+                topic_categories = mot_topic
+            else:
+                topic_categories = topic_categories + "|" + mot_topic
+            vi_tri_topic = vi_tri_topic + 1
+
+        mot_dong = {}
+        mot_dong["video_id"] = item.get("id")
+        mot_dong["views_now"] = views_now
+        mot_dong["likes_now"] = likes_now
+        mot_dong["comments_now"] = comments_now
+        mot_dong["duration"] = content.get("duration")
+        mot_dong["definition"] = content.get("definition")
+        mot_dong["caption"] = content.get("caption")
+        mot_dong["licensed_content"] = status.get("licensedContent")
+        mot_dong["made_for_kids"] = status.get("madeForKids")
+        mot_dong["audio_language"] = snippet.get("defaultAudioLanguage")
+        mot_dong["topic_categories"] = topic_categories
+
+        rows.append(mot_dong)
     return pd.DataFrame(rows)
 
 # Mạc Thị Bình Nhi
