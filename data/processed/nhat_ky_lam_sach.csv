@@ -11,4 +11,4 @@
 10,Ghép nguồn 1 với nguồn 2 (left join theo video_id),Thêm dữ liệu hiện tại (views_now...) để tính mức giữ lượt xem sau trending,3185,3185
 11,Chỉ giữ video có dữ liệu API,Biến mục tiêu retention cần views_now; video đã xóa không có giá trị này,3185,3077
 12,"Tạo biến mới (đặc trưng văn bản, tương tác, thời điểm đăng, retention, nhãn retained)",Tạo thêm các cột cần thiết để phân tích và làm mô hình ở bước sau,3077,3077
-13,"Giữ channelId, channelTitle; bỏ title, description, tags; chọn cột cho bảng cuối","Giữ thông tin kênh gốc (không ẩn danh) cùng các cột đã làm sạch, tạo đặc trưng để phân tích",3077,3077
+13,"Giữ channelId, channelTitle; bỏ title, description, tags; chọn cột cho bảng cuối","Giữ thông tin kênh gốc cùng các cột đã làm sạch, tạo đặc trưng để phân tích",3077,3077
