@@ -1,0 +1,4 @@
+﻿Mô hình,MAE,RMSE,R2
+Đoán theo trung bình,0.574,0.769,-0.002
+Ridge,0.426,0.6,0.39
+Random Forest,0.4,0.567,0.455
